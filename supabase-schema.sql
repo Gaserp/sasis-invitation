@@ -32,7 +32,7 @@ alter table public.sasis_rsvp_greetings
 create index if not exists idx_sasis_rsvp_slug_created
   on public.sasis_rsvp_greetings (invitation_slug, created_at desc);
 
--- Invitation metadata is optional and not currently used for private editor data.
+-- Optional public invitation metadata. The editor's private data is not stored here.
 create table if not exists public.sasis_invitation_meta (
   slug varchar(100) primary key,
   title varchar(200) not null,
@@ -48,7 +48,7 @@ create table if not exists public.sasis_invitation_meta (
 alter table public.sasis_rsvp_greetings enable row level security;
 alter table public.sasis_invitation_meta enable row level security;
 
--- Recreate only the public policies managed by this schema.
+-- Replace policies managed by this project.
 drop policy if exists "Public can view active rsvp greetings"
   on public.sasis_rsvp_greetings;
 drop policy if exists "Public can insert rsvp greeting"
@@ -61,15 +61,6 @@ drop policy if exists "Public can read invitation meta"
   on public.sasis_invitation_meta;
 drop policy if exists "Sasis public invitation metadata read"
   on public.sasis_invitation_meta;
-
-create policy "Sasis public guestbook read"
-  on public.sasis_rsvp_greetings
-  for select to anon, authenticated
-  using (
-    is_hidden = false
-    and message <> ''
-    and message <> '(tanpa ucapan)'
-  );
 
 create policy "Sasis public RSVP insert"
   on public.sasis_rsvp_greetings
@@ -87,18 +78,41 @@ create policy "Sasis public invitation metadata read"
   for select to anon, authenticated
   using (true);
 
--- Least-privilege grants: public clients can submit RSVP and read only
--- the columns rendered in the public guestbook. They cannot update/delete
--- rows or read moderation flags and guest counts.
+-- Public clients cannot query RSVP rows directly. They can only call the
+-- slug-scoped RPC below, which returns public guestbook fields and at most 60 rows.
+create or replace function public.sasis_get_guestbook(p_invitation_slug text)
+returns table (
+  guest_name varchar(150),
+  attendance varchar(20),
+  message text,
+  created_at timestamptz
+)
+language sql
+stable
+security definer
+set search_path = ''
+as $function$
+  select r.guest_name, r.attendance, r.message, r.created_at
+  from public.sasis_rsvp_greetings as r
+  where r.invitation_slug = p_invitation_slug
+    and p_invitation_slug ~ '^[a-z0-9-]{1,100}$'
+    and r.is_hidden = false
+    and r.message <> ''
+    and r.message <> '(tanpa ucapan)'
+  order by r.created_at desc
+  limit 60;
+$function$;
+
 grant usage on schema public to anon, authenticated;
 revoke all privileges on table public.sasis_rsvp_greetings
   from public, anon, authenticated;
-grant select (
-  invitation_slug, guest_name, attendance, message, created_at
-) on public.sasis_rsvp_greetings to anon, authenticated;
 grant insert (
   invitation_slug, guest_name, attendance, total_guests, message
 ) on public.sasis_rsvp_greetings to anon, authenticated;
+revoke all on function public.sasis_get_guestbook(text)
+  from public, anon, authenticated;
+grant execute on function public.sasis_get_guestbook(text)
+  to anon, authenticated;
 
 revoke all privileges on table public.sasis_invitation_meta
   from public, anon, authenticated;
@@ -107,7 +121,7 @@ grant select (
   event_date, theme_id, music_url, created_at
 ) on public.sasis_invitation_meta to anon, authenticated;
 
--- Optional Realtime publication registration (guestbook also loads via REST).
+-- Optional Realtime publication registration (guestbook also loads via RPC).
 do $$
 begin
   if exists (
