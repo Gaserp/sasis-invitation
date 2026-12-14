@@ -1,97 +1,74 @@
-# Sasis Invitation (v5.0) · Multi-Product Platform
+# Sasis Invitation · Platform Undangan Digital
 
-Platform resmi **Sasis Invitation** (*by Sasis Digital Agency*): Ekosistem pembuatan dan pemesanan undangan modern yang mencakup 4 pilar produk utama dengan standar estetika mewah, animasi 3D pelaminan interaktif, integrasi WhatsApp otomatis, dan database realtime Supabase.
+Sasis Invitation adalah aplikasi pembuatan undangan digital dengan template 2D/3D, editor personalisasi, daftar tamu, tautan undangan, RSVP, dan buku tamu.
 
----
+## Fitur utama
 
-## 🌟 4 Lini Produk Utama
+- Undangan website untuk pernikahan, ulang tahun, aqiqah, dan wisuda.
+- Template responsif dengan sampul dan efek visual interaktif.
+- Personalisasi nama tamu melalui parameter tautan `?to=Nama+Tamu`.
+- Form RSVP, konfirmasi melalui WhatsApp, dan buku tamu.
+- Pengelolaan daftar tamu dan ekspor/cadangan data editor.
 
-1. **🌐 Undangan Website (2D & 3D Interactive)**
-   - 22+ template tema responsif (Wedding, Khitan, Aqiqah, Birthday, Wisuda, Acara Formal).
-   - Efek 3D Pelaminan Parallax, Gapura Joglo Jawa, 3D Cube, dan amplop buka interaktif.
-   - Personalisasi nama tamu instan via parameter URL (`?to=Nama+Tamu`).
-   - Fitur RSVP konfirmasi kehadiran & amplop digital (Direct copy rekening bank & QRIS).
-   - WhatsApp broadcast assistant untuk pengiriman masif satu-satu ke daftar kontak.
+## Penyimpanan data
 
-2. **💌 Undangan Cetak (Exclusive Physical Print)**
-   - Pilihan bahan premium: *Jasmine Luxury Paper (230-310 gsm)*, *Hardcover Board Gold Foil*, dan *Akrilik Bening 2mm UV Print*.
-   - Termasuk gratis plastik OPP, kartu souvenir, dan stiker label nama tamu.
-   - Tombol konsultasi dan pemesanan WhatsApp otomatis.
+Aplikasi memakai dua jenis penyimpanan:
 
-3. **🎬 Undangan Video 3D (Cinematic Video)**
-   - Video animasi 3D berdurasi 30-60 detik resolusi Full HD rasio vertikal 9:16 (Instagram Reels, TikTok, WhatsApp Story).
-   - Pilihan tema: *Traditional Joglo Adat*, *Modern Luxury Gold*, *Floral Garden Romance*, dan *Islamic Architectural*.
-   - Musik latar romantis dan transisi teks nama pengantin dinamis.
+1. **Data editor undangan** (desain, nama acara, foto, galeri, daftar tamu, dan pengaturan) tetap disimpan di browser perangkat pembuat undangan menggunakan IndexedDB/localStorage. Gunakan fitur **Data → Unduh cadangan** sebelum pindah perangkat atau membersihkan data browser.
+2. **Data RSVP dan buku tamu** dikirim ke Supabase pada tabel `public.sasis_rsvp_greetings`. Data dibatasi per undangan melalui `invitation_slug`.
 
-4. **✨ Video Ucapan 3D (Personalized Greeting Video)**
-   - Format video kado ucapan selamat & doa berkelas dengan nama pengirim dan ucapan khusus berformat 3D.
-   - Pilihan kategori: Pernikahan sahabat, kelulusan wisuda, perayaan hari raya, dan korporat.
+Aplikasi tidak mengirim isi editor lengkap atau file foto ke Supabase. Tabel `sasis_invitation_meta` disediakan untuk metadata publik opsional dan belum menjadi penyimpanan editor.
 
----
+## Konfigurasi Supabase
 
-## 📁 Struktur Berkas Proyek
+Proyek Supabase yang dipakai aplikasi:
 
-```
-C:\Users\fakhr\projects\Sasis Invitation\
-├── index.html                  # File entri utama aplikasi (versi v5.0)
-├── sasis-invitation-v5.0.html  # Versi 5.0 lengkap dengan 4 lini produk & Supabase
-├── sasis-invitation-v4.1.html  # Versi 4.1 (cadangan aman)
-├── supabase-schema.sql         # Skrip SQL untuk database Supabase PostgreSQL
-└── README.md                   # Dokumentasi panduan penggunaan
-```
+- Project ref: `hfczljtnmxfgqyixqzxl`
+- Dashboard: https://supabase.com/dashboard/project/hfczljtnmxfgqyixqzxl
+- Project URL: `https://hfczljtnmxfgqyixqzxl.supabase.co`
 
----
+### 1. Jalankan skema database
 
-## ⚙️ Konfigurasi Global (`window.SASIS_CONFIG`)
+Setelah proyek Supabase berstatus **ACTIVE_HEALTHY**:
 
-Pengaturan nomor WhatsApp, harga paket, dan database Supabase terletak di bagian atas file `index.html` / `sasis-invitation-v5.0.html`:
+1. Buka **SQL Editor** di dashboard Supabase.
+2. Buka file [supabase-schema.sql](./supabase-schema.sql) di repositori ini.
+3. Salin seluruh SQL, tempel ke SQL Editor, lalu jalankan.
+4. Buka **Table Editor** dan pastikan tabel `sasis_rsvp_greetings` dan `sasis_invitation_meta` muncul.
+
+Skema menggunakan PostgreSQL Row Level Security (RLS). Pengunjung anonim hanya dapat mengirim RSVP dan membaca kolom buku tamu yang diizinkan. Pengunjung tidak diberi akses untuk mengubah atau menghapus RSVP, membaca kolom moderasi, atau membaca jumlah tamu yang disimpan. Kebijakan dan grant dibuat eksplisit di SQL.
+
+### 2. Kunci API
+
+Frontend menggunakan **Supabase publishable key** (`sb_publishable_...`) bersama RLS. Publishable key memang ditujukan untuk aplikasi browser; jangan pernah menaruh `service_role`, secret key, atau password database di HTML/JavaScript publik.
+
+Konfigurasi aplikasi berada di `index.html` pada `window.SASIS_CONFIG.supabase`:
 
 ```javascript
-window.SASIS_CONFIG = {
-  adminWa: '628569000604', // WhatsApp Resmi Pemesanan Sasis Invitation
-  brandName: 'Sasis Invitation',
-  tagline: 'Platform Undangan Digital 3D, Cetak, dan Video Sinematik',
-  appUrl: '', // Kosongkan atau isi URL website Anda jika sudah di-hosting
-  supabase: {
-    url: '',     // Contoh: 'https://xyzcompany.supabase.co'
-    anonKey: '', // Kunci publik Anon Key dari dashboard Supabase
-    enabled: false
-  },
-  plans: [
-    { name: 'Basic Website', price: '79.000', oldPrice: '199.000', period: '7 hari', ... },
-    { name: 'Paket Kombo Video', price: '149.000', oldPrice: '299.000', period: '30 hari', featured: true, ... },
-    { name: 'VIP All-In-One', price: '299.000', oldPrice: '599.000', period: '1 tahun', ... }
-  ]
-};
+supabase: {
+  url: 'https://hfczljtnmxfgqyixqzxl.supabase.co',
+  anonKey: 'YOUR_SUPABASE_PUBLISHABLE_KEY',
+  enabled: true
+}
 ```
 
----
+Gunakan publishable key dari **Project Settings → API Keys** bila perlu mengganti atau merotasi key. Jangan menonaktifkan RLS pada tabel RSVP.
 
-## 🗄️ Menghubungkan Supabase Realtime (2 Menit)
+### 3. Cara kerja RSVP
 
-1. Buka dashboard proyek Anda di [Supabase](https://supabase.com).
-2. Masuk ke menu **SQL Editor**, buka file `supabase-schema.sql` di proyek ini, salin seluruh isinya, lalu klik **Run**.
-3. Masuk ke menu **Project Settings** $\rightarrow$ **API**.
-4. Salin **Project URL** dan **anon public key**.
-5. Buka `index.html` (atau `sasis-invitation-v5.0.html`), lalu tempelkan ke konfigurasi:
-   ```javascript
-   supabase: {
-     url: 'https://proyek-anda.supabase.co',
-     anonKey: 'eyJh......',
-     enabled: true
-   }
-   ```
-6. Selesai! Seluruh konfirmasi kehadiran (RSVP) dan ucapan doa tamu akan tersimpan otomatis secara real-time di tabel `sasis_rsvp_greetings`.
-*(Catatan: Jika Supabase belum diisi, aplikasi otomatis menggunakan fallback LocalStorage + WhatsApp tanpa error).*
+- Setiap undangan mempunyai slug yang dibuat dari judul dan ID undangan, sehingga data buku tamu tidak tercampur dengan undangan lain.
+- Status kehadiran dipetakan ke nilai database: `hadir`, `tidak_hadir`, atau `ragu`.
+- Jumlah tamu disimpan maksimal 5; untuk status tidak hadir/ragu nilainya 0.
+- Ucapan kosong disimpan sebagai penanda dan tidak ditampilkan sebagai ucapan publik.
+- Kegagalan penyimpanan Supabase dicatat di console dan ditampilkan sebagai pemberitahuan pada halaman undangan.
+- Halaman undangan hasil ekspor membawa konfigurasi koneksi publik Supabase yang sama.
 
----
+## Menjalankan dan menerbitkan
 
-## 🚀 Cara Menjalankan & Mempublikasikan
+Aplikasi merupakan halaman HTML statis. Untuk preview lokal, buka `index.html` melalui browser. Untuk menerbitkan perubahan, push ke branch `main`; GitHub Pages akan membangun ulang situs dari repositori sesuai pengaturan Pages.
 
-### Preview Lokal
-Cukup klik ganda pada file `index.html` atau buka menggunakan browser Google Chrome / Microsoft Edge.
+Website: https://gaserp.github.io/sasis-invitation/
 
-### Deployment ke Vercel / Web Hosting
-1. Unggah folder `Sasis Invitation` ke repositori GitHub Anda.
-2. Hubungkan ke [Vercel](https://vercel.com) menggunakan framework preset **Other** (Static HTML).
-3. Website akan langsung aktif dengan HTTPS dan siap menerima pesanan dari seluruh Indonesia!
+## Cadangan dan privasi
+
+Simpan cadangan JSON dari menu **Data** secara berkala. Data editor bersifat lokal pada browser pembuat; menghapus data browser dapat menghapus salinan lokal tersebut. RSVP dan ucapan yang dikirim ke formulir diproses di proyek Supabase sesuai kebijakan akses tabel dan kebijakan privasi layanan.
