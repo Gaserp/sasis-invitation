@@ -112,7 +112,7 @@ grant insert (
 revoke all on function public.sasis_get_guestbook(text)
   from public, anon, authenticated;
 grant execute on function public.sasis_get_guestbook(text)
-  to anon, authenticated;
+  to anon;
 
 revoke all privileges on table public.sasis_invitation_meta
   from public, anon, authenticated;
