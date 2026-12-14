@@ -36,7 +36,7 @@ Setelah proyek Supabase berstatus **ACTIVE_HEALTHY**:
 3. Salin seluruh SQL, tempel ke SQL Editor, lalu jalankan.
 4. Buka **Table Editor** dan pastikan tabel `sasis_rsvp_greetings` dan `sasis_invitation_meta` muncul.
 
-Skema menggunakan PostgreSQL Row Level Security (RLS). Pengunjung anonim hanya dapat mengirim RSVP dan membaca kolom buku tamu yang diizinkan. Pengunjung tidak diberi akses untuk mengubah atau menghapus RSVP, membaca kolom moderasi, atau membaca jumlah tamu yang disimpan. Kebijakan dan grant dibuat eksplisit di SQL.
+Skema menggunakan PostgreSQL Row Level Security (RLS). Pengunjung anonim hanya dapat mengirim RSVP. Akses buku tamu menggunakan fungsi RPC `sasis_get_guestbook(slug)` yang mengembalikan maksimal 60 ucapan publik untuk satu slug undangan; tabel RSVP tidak dapat dibaca langsung melalui REST. Pengunjung tidak diberi akses untuk mengubah atau menghapus RSVP, membaca kolom moderasi, atau membaca jumlah tamu yang disimpan. Kebijakan, grant, dan fungsi RPC dibuat eksplisit di SQL.
 
 ### 2. Kunci API
 
